@@ -307,6 +307,24 @@ nav a.cur{background:#f5dede}
 </div></div>
 
 <script>
+// ---- server sync (Cloudflare D1). Runs before the app reads its data. ----
+var SYNC_KEYS=['rp_srv_v1','rp_msgs_v1','rp_money_v1','crm_contacts_v1','crm_logs_v1','crm_resellers_v1','rp_channels_v1','rp_packages_v1','rp_plans_v1','rp_credlog_v1'];
+var API=/^https?:$/.test(location.protocol),API_OFF=false,AUTH_OK=false,SESS_EXP=0,MIGRATE=false;
+(function(){if(!API)return;var x=new XMLHttpRequest();try{x.open('GET','/api/state',false);x.send()}catch(e){API_OFF=true;return}
+  var ls=window.localStorage,synced=ls.getItem('rp_synced')==='1';
+  if(x.status===200){var j=JSON.parse(x.responseText),st=j.state||{},has=Object.keys(st).length;AUTH_OK=true;SESS_EXP=j.expires;
+    if(has){SYNC_KEYS.forEach(function(k){if(k in st)ls.setItem(k,st[k]);else ls.removeItem(k)});ls.setItem('rp_synced','1')}else MIGRATE=true}
+  else if(x.status===401){if(synced)SYNC_KEYS.forEach(function(k){ls.removeItem(k)})}
+  else API_OFF=true})();
+var syncQ={},syncT=0;
+function syncFlush(keep){var ks=Object.keys(syncQ);if(!ks.length||!AUTH_OK)return;var set={},del=[];ks.forEach(function(k){var v=localStorage.getItem(k);if(v==null)del.push(k);else set[k]=v});syncQ={};
+  fetch('/api/state',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({set:set,del:del}),keepalive:!!keep,credentials:'same-origin'}).then(function(r){if(r.status===401&&window.logoutNow)logoutNow('Session expired. Please sign in again.')}).catch(function(){ks.forEach(function(k){syncQ[k]=1})})}
+(function(){if(!API||API_OFF)return;var P=Storage.prototype,os=P.setItem,orm=P.removeItem;
+  P.setItem=function(k,v){os.call(this,k,v);if(this===window.localStorage&&SYNC_KEYS.indexOf(k)>-1&&AUTH_OK){syncQ[k]=1;clearTimeout(syncT);syncT=setTimeout(syncFlush,600)}};
+  P.removeItem=function(k){orm.call(this,k);if(this===window.localStorage&&SYNC_KEYS.indexOf(k)>-1&&AUTH_OK){syncQ[k]=1;clearTimeout(syncT);syncT=setTimeout(syncFlush,600)}};
+  addEventListener('pagehide',function(){syncFlush(true)});document.addEventListener('visibilitychange',function(){if(document.hidden)syncFlush(true)})})();
+</script>
+<script>
 var KEY='crm_contacts_v1';
 var seed=[
  {id:1001,name:'Ana Petrovska',email:'ana@example.com',phone:'070 111 222',company:'Alfa Ltd',status:'active',next:'2026-11-25',last:'2026-11-17',note:'Asked for a quote.'},
@@ -905,8 +923,10 @@ function dotMap(cv,pts){ovLibs(function(ok){
 })}
 // ---- settings / backup ----
 var BK=['rp_srv_v1','rp_msgs_v1','rp_money_v1','crm_contacts_v1','crm_logs_v1','crm_resellers_v1','rp_channels_v1','rp_packages_v1','rp_plans_v1','rp_credlog_v1'];
-function settingsHtml(){return '<div class="dc" style="margin-bottom:20px"><div class="dt"><span>M3U server</span></div><p style="margin-top:0">Every new line gets its playlist link automatically:<br><code style="word-break:break-all">'+esc(srv())+'/playlist/USERNAME/PASSWORD/m3u</code></p><label style="margin-top:0">Server address (with port)</label><input id="srvi" value="'+esc(srv())+'" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="http://server:8080"><button class="ok" id="srvs" style="border:0;color:#fff;padding:11px 20px;border-radius:6px;margin-top:10px">Save server</button><small id="srvm" style="display:block;margin-top:6px"></small></div><div class="dc"><div class="dt"><span>Backup</span></div><p style="margin-top:0">Save all your data (lines, MAG devices, resellers, channels, bouquets, packages and credit history) to a file. Keep a copy somewhere safe.</p><button class="ok" id="bkd" style="border:0;color:#fff;padding:11px 20px;border-radius:6px">Download backup</button><div style="margin-top:22px"><label style="margin-top:0">Restore from a backup file</label><input type="file" id="bkf" accept=".json"><small id="bks" style="display:block;margin-top:6px"></small></div></div>'}
+function settingsHtml(){return (API&&!API_OFF?'<div class="dc" style="margin-bottom:20px"><div class="dt"><span>Change password</span></div><label style="margin-top:0">Current password</label><input id="cpo" type="password" autocomplete="current-password"><label>New password (min 8 characters)</label><input id="cpn" type="password" autocomplete="new-password"><label>Repeat new password</label><input id="cpn2" type="password" autocomplete="new-password"><button class="ok" id="cps" style="border:0;color:#fff;padding:11px 20px;border-radius:6px;margin-top:10px">Change password</button><small id="cpm" style="display:block;margin-top:6px"></small></div>':'')+'<div class="dc" style="margin-bottom:20px"><div class="dt"><span>M3U server</span></div><p style="margin-top:0">Every new line gets its playlist link automatically:<br><code style="word-break:break-all">'+esc(srv())+'/playlist/USERNAME/PASSWORD/m3u</code></p><label style="margin-top:0">Server address (with port)</label><input id="srvi" value="'+esc(srv())+'" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="http://server:8080"><button class="ok" id="srvs" style="border:0;color:#fff;padding:11px 20px;border-radius:6px;margin-top:10px">Save server</button><small id="srvm" style="display:block;margin-top:6px"></small></div><div class="dc"><div class="dt"><span>Backup</span></div><p style="margin-top:0">Save all your data (lines, MAG devices, resellers, channels, bouquets, packages and credit history) to a file. Keep a copy somewhere safe.</p><button class="ok" id="bkd" style="border:0;color:#fff;padding:11px 20px;border-radius:6px">Download backup</button><div style="margin-top:22px"><label style="margin-top:0">Restore from a backup file</label><input type="file" id="bkf" accept=".json"><small id="bks" style="display:block;margin-top:6px"></small></div></div>'}
 function bindSettings(){
+  if($('cps'))$('cps').onclick=function(){var o=$('cpo').value,n=$('cpn').value,m=$('cpm');m.style.color='var(--bad)';if(n!==$('cpn2').value){m.textContent='The new passwords do not match.';return}if(n.trim().length<8){m.textContent='New password must have at least 8 characters.';return}
+    fetch('/api/password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({old:o,new:n}),credentials:'same-origin'}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(x){if(x.ok){m.style.color='var(--ok)';m.textContent='Password changed.';$('cpo').value=$('cpn').value=$('cpn2').value=''}else m.textContent=x.j.error||'Could not change password.'}).catch(function(){m.textContent='No connection. Try again.'})};
   $('srvs').onclick=function(){var v=$('srvi').value.trim().replace(/\/+$/,'');if(!/^https?:\/\/[^\s\/]+$/i.test(v)){$('srvm').textContent='Enter it like http://server:8080';$('srvm').style.color='var(--bad)';return}
     var o=srv();try{localStorage.setItem(SRVK,v)}catch(e){}var n=0;data.forEach(function(r){if(!r.mag&&r.playlist&&r.playlist.indexOf(o+'/playlist/')===0){r.playlist=plUrl(r);n++}});save();log('M3U server changed: '+v);show('settings','Settings');$('srvm').textContent='Saved. '+n+' playlist links updated.';$('srvm').style.color='var(--ok)'};
   $('bkd').onclick=function(){var o={};BK.forEach(function(k){try{var v=localStorage.getItem(k);if(v!=null)o[k]=v}catch(e){}});var txt=JSON.stringify({app:'resellers-panel',time:new Date().toISOString(),state:o}),nm='panel-backup-'+new Date().toISOString().slice(0,10)+'.json';
@@ -940,7 +960,7 @@ $('nav').onclick=function(e){
   if(a.classList.contains('g')){a.classList.toggle('open');a.nextElementSibling.classList.toggle('open');return}
   var k=a.dataset.a;
   if(k!=='logout'){Array.prototype.forEach.call(document.querySelectorAll('#nav a.cur'),function(x){x.classList.remove('cur')});a.classList.add('cur')}
-  if(k==='logout'){try{sessionStorage.removeItem('crm_ok');localStorage.removeItem('crm_ok_t')}catch(e){}$('login').hidden=false;setMenu(false);return}
+  if(k==='logout'){if(API&&!API_OFF){logoutNow();return}try{sessionStorage.removeItem('crm_ok');localStorage.removeItem('crm_ok_t')}catch(e){}$('login').hidden=false;setMenu(false);return}
   if(k==='addr'){show('resellers','Resellers');openR(null)}
   else if(k==='resellers')show('resellers','Resellers');
   else if(k==='channels')show('channels','Streams');
@@ -965,13 +985,16 @@ function norm(s){return String(s).trim().replace(/\s+/g,' ')}
 function sha(s){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2)}).join('')})}
 function unlock(){$('login').hidden=true}
 var SESS=36e5;
-function sessOk(){try{var rt=parseInt(localStorage.getItem('crm_ok_t'),10);return !!rt&&Date.now()-rt<SESS}catch(e){return false}}
-function logoutNow(msg){try{sessionStorage.removeItem('crm_ok');localStorage.removeItem('crm_ok_t')}catch(e){}document.querySelectorAll('.modal.show').forEach(function(m){m.classList.remove('show')});$('login').hidden=false;try{setMenu(false)}catch(e){}if(msg)$('lerr').textContent=msg}
-if(sessOk())unlock();
+function sessOk(){if(API&&!API_OFF)return AUTH_OK&&Date.now()<SESS_EXP;try{var rt=parseInt(localStorage.getItem('crm_ok_t'),10);return !!rt&&Date.now()-rt<SESS}catch(e){return false}}
+function logoutNow(msg){if(API&&!API_OFF){syncFlush(true);AUTH_OK=false;fetch('/api/logout',{method:'POST',credentials:'same-origin'}).catch(function(){});try{localStorage.setItem('rp_synced','1');SYNC_KEYS.forEach(function(k){Storage.prototype.removeItem.call(localStorage,k)})}catch(e){}try{if(msg)sessionStorage.setItem('rp_msg',msg)}catch(e){}location.reload();return}try{sessionStorage.removeItem('crm_ok');localStorage.removeItem('crm_ok_t')}catch(e){}document.querySelectorAll('.modal.show').forEach(function(m){m.classList.remove('show')});$('login').hidden=false;try{setMenu(false)}catch(e){}if(msg)$('lerr').textContent=msg}
+if(sessOk())unlock();try{var _m=sessionStorage.getItem('rp_msg');if(_m){$('lerr').textContent=_m;sessionStorage.removeItem('rp_msg')}}catch(e){}
+if(MIGRATE){SYNC_KEYS.forEach(function(k){if(localStorage.getItem(k)!=null)syncQ[k]=1});syncFlush();try{localStorage.setItem('rp_synced','1')}catch(e){}}
 setInterval(function(){if($('login').hidden&&!sessOk())logoutNow('Session expired. Please sign in again.')},20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&$('login').hidden&&!sessOk())logoutNow('Session expired. Please sign in again.')});
 function tryLogin(){
   var u=norm($('lu').value).toLowerCase(),p=norm($('lp').value);
+  if(API&&!API_OFF){if(!u||!p){$('lerr').textContent='Enter username and password.';return}$('lerr').textContent='Signing in…';
+    fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({u:u,p:p}),credentials:'same-origin'}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(x){if(x.ok){$('lp').value='';location.reload()}else $('lerr').textContent=x.j.error||'Wrong username or password.'}).catch(function(){$('lerr').textContent='No connection. Try again.'});return}
   if(!(window.crypto&&crypto.subtle)){$('lerr').textContent='Sign-in is not available in this browser.';return}
   sha(u+'\n'+p).then(function(h){
     if(h===OKH){try{sessionStorage.setItem('crm_ok','1');localStorage.setItem('crm_ok_t',String(Date.now()))}catch(e){}$('lp').value='';$('lerr').textContent='';unlock()}
