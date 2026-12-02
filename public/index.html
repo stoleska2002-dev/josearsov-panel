@@ -290,7 +290,7 @@ nav a.cur{background:#f5dede}
   <div class="dd" id="dd"><button type="button" class="ddb" id="ddb"><span id="ddt"></span><i></i></button>
     <div class="ddp" id="ddp" hidden><input id="dds" aria-label="Search format"><div id="ddlist"></div></div></div>
   <select id="dfmt" hidden>
-    <optgroup label="M3U Standard"><option value="m3u_hls">M3U Standard - HLS</option><option value="m3u_mpegts">M3U Standard - MPEGTS</option><option value="m3u_rtmp">M3U Standard - RTMP</option></optgroup>
+    <optgroup label="Apps"><option value="xtream">Xtream login (Smarters, Xtream Player, TiviMate)</option></optgroup><optgroup label="M3U Standard"><option value="m3u_hls">M3U Standard - HLS</option><option value="m3u_mpegts">M3U Standard - MPEGTS</option><option value="m3u_rtmp">M3U Standard - RTMP</option></optgroup>
     <optgroup label="M3U Plus"><option value="m3uplus_hls">M3U Plus - HLS</option><option value="m3uplus_mpegts">M3U Plus - MPEGTS</option><option value="m3uplus_rtmp">M3U Plus - RTMP</option></optgroup>
     <optgroup label="Channel list"><option value="chl">M3U channel list (file contents)</option></optgroup>
     <optgroup label="Text"><option value="txt">Plain text</option><option value="vcf3">vCard 3.0 (saved as .txt)</option><option value="vcf4">vCard 4.0 (saved as .txt)</option></optgroup>
@@ -409,6 +409,7 @@ function m3u(r,f){
   return b+'/'+(p[0]==='m3uplus'?'m3u_plus':'m3u')+(q.length?'?'+q.join('&'):'');
 }
 function gen(r,f){
+  if(f==='xtream')return 'Server: '+srv()+'\nUsername: '+(r.username||'')+'\nPassword: '+(r.password||'');
   if(f==='chl')return chList(r);
   if(f.indexOf('m3u')===0)return m3u(r,f);
   var q=function(v){v=String(v==null?'':v);return '"'+v.replace(/"/g,'""')+'"'};
@@ -857,7 +858,7 @@ $('msgi').onkeydown=function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefaul
 window.addEventListener('storage',function(e){if(e.key===MSK){try{msgs=JSON.parse(e.newValue)||[]}catch(x){}msgBadge();if(msgThr!=null&&!$('msgc').hidden)msgDraw()}});
 setInterval(msgBadge,5000);
 // ---- M3U server / auto playlist ----
-var SRVK='rp_srv_v1';function srv(){try{return (localStorage.getItem(SRVK)||'http://rade.freeddns.org:8080').replace(/\/+$/,'')}catch(e){return 'http://rade.freeddns.org:8080'}}
+var SRVK='rp_srv_v1',SRV_DEF=/^https?:$/.test(location.protocol)?location.origin:'https://panel.josearsov.org';function srv(){try{return (localStorage.getItem(SRVK)||SRV_DEF).replace(/\/+$/,'')}catch(e){return SRV_DEF}}
 function plUrl(r){return srv()+'/playlist/'+encodeURIComponent(r.username||'')+'/'+encodeURIComponent(r.password||'')+'/m3u'}
 function isAutoPl(u){return !u||/\/playlist\/[^\/]+\/[^\/]+\/m3u[^\/]*$/i.test(u)&&u.indexOf(srv())===0}
 // ---- collected money per month ----

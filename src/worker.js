@@ -1,4 +1,5 @@
 // ArsTV panel backend: login, sessions and data storage on Cloudflare D1.
+import { xtream } from './xtream.js';
 const SESSION_SECONDS = 3600;          // sign out after 1 hour
 const MAX_FAILS = 8, LOCK_MINUTES = 15; // brute-force protection
 const ALLOWED_KEYS = new Set(['rp_srv_v1','rp_msgs_v1','rp_money_v1','crm_contacts_v1','crm_logs_v1','crm_resellers_v1','rp_channels_v1','rp_packages_v1','rp_plans_v1','rp_credlog_v1']);
@@ -31,6 +32,7 @@ async function init(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT NOT NULL, updated INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS fails (ip TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS activity (ts INTEGER NOT NULL, username TEXT, ip TEXT, country TEXT, ua TEXT, action TEXT)'),
   ]);
   ready = true;
 }
@@ -131,6 +133,11 @@ export default {
       if (!env.DB) return json({ error: 'Database is not connected yet.' }, 503);
       try { return await api(req, env, url); }
       catch (e) { return json({ error: 'Server error' }, 500); }
+    }
+    if (/^\/(get\.php|player_api\.php|panel_api\.php|xmltv\.php|playlist\/|live\/)/.test(url.pathname) || /^\/[^/]+\/[^/]+\/\d+(\.(ts|m3u8))?$/.test(url.pathname)) {
+      if (!env.DB) return new Response('Service not ready', { status: 503 });
+      try { await init(env.DB); const r = await xtream(req, env, url); if (r) return r; }
+      catch (e) { return new Response('Server error', { status: 500 }); }
     }
     return env.ASSETS.fetch(req);
   },
