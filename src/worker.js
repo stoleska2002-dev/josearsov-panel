@@ -2,7 +2,7 @@
 import { xtream } from './xtream.js';
 const SESSION_SECONDS = 3600;          // sign out after 1 hour
 const MAX_FAILS = 8, LOCK_MINUTES = 15; // brute-force protection
-const ALLOWED_KEYS = new Set(['rp_srv_v1','rp_msgs_v1','rp_money_v1','crm_contacts_v1','crm_logs_v1','crm_resellers_v1','rp_channels_v1','rp_packages_v1','rp_plans_v1','rp_credlog_v1']);
+const ALLOWED_KEYS = new Set(['rp_flags_v1','rp_srv_v1','rp_msgs_v1','rp_money_v1','crm_contacts_v1','crm_logs_v1','crm_resellers_v1','rp_channels_v1','rp_packages_v1','rp_plans_v1','rp_credlog_v1']);
 // SHA-256 of "username\npassword" for the very first sign-in only; the real
 // password hash (PBKDF2) is stored in the database after that first login.
 const BOOTSTRAP = { user: 'magdalenastoleska', sha: 'bb3386834b5d45ffede16c619283f331fb9d01dea560cf1c1a912ec8575747f9' };
